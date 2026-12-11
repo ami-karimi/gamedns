@@ -1,0 +1,15 @@
+[Unit]
+Description=Arta exit node
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/arta-exit
+ExecStart=/opt/arta-exit/arta-exit -central https://dns.example.com:8080 -state /opt/arta-exit/state.json -bind 0.0.0.0
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

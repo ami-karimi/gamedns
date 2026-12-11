@@ -1,0 +1,44 @@
+{
+  "server": {
+    "public_ip": "IRAN_PUBLIC_IP",
+    "bind_host": "0.0.0.0",
+    "web_port": 8080,
+    "admin_username": "admin",
+    "admin_password": "CHANGE-ME-BEFORE-FIRST-RUN",
+    "api_key": "",
+    "api_bind": "127.0.0.1",
+    "metrics_port": 9090,
+    "metrics_bind": "127.0.0.1"
+  },
+  "dns": {
+    "enabled": true,
+    "port": 53,
+    "dot_port": 853,
+    "doh_port": 8443,
+    "upstreams": ["1.1.1.1:53", "8.8.8.8:53"],
+    "cache_size": 20000
+  },
+  "sniproxy": {
+    "enabled": true,
+    "http_port": 80,
+    "https_port": 443,
+    "game_chat_tls_port": 5223,
+    "game_chat_xmpp_port": 5222,
+    "riot_rtm_port": 2099,
+    "riot_patcher_port": 8393,
+    "timeout": 120000000000,
+    "enable_fragmentation": true,
+    "fragment_size": 2,
+    "fragment_delay_ms": 5,
+    "max_conns_per_ip": 64,
+    "conn_rate_per_ip": 30
+  },
+  "tls": {
+    "auto_cert": true,
+    "domain": "",
+    "email": "ops@example.com",
+    "cert_file": "/opt/arta/certs/cert.pem",
+    "key_file": "/opt/arta/certs/key.pem"
+  },
+  "access": { "allow_all": false, "rate_limit_qps": 200 }
+}
