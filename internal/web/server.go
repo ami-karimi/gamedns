@@ -720,6 +720,8 @@ func (ws *WebServer) buildAdminMux() *http.ServeMux {
 	mux.HandleFunc("/api/v3/routes", ws.requireAPIv3(ws.handleRoutesV3))
 	mux.HandleFunc("/api/v3/routes/", ws.requireAPIv3(ws.handleRouteItemV3))
 	mux.HandleFunc("/api/v3/clients", ws.requireAPIv3(ws.handleClientsV3))
+	mux.HandleFunc("/api/v3/probe", ws.requireAPIv3(ws.handleProbeV3))
+	mux.HandleFunc("/api/v3/recent", ws.requireAPIv3(ws.handleRecentV3))
 	mux.HandleFunc("/api/v3/clients/", ws.requireAPIv3(ws.handleClientRoutingV3))
 
 	// Operator page for the node registry. The document is data-free; rows come
