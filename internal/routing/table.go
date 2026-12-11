@@ -100,7 +100,7 @@ func NewTable(cfg Config) (*Table, error) {
 	}
 	if cfg.Default != nil {
 		d := *cfg.Default
-		if err := d.normalize(); err != nil {
+		if err := d.Normalize(); err != nil {
 			return nil, fmt.Errorf("default route: %w", err)
 		}
 		t.defaultRoute = d
@@ -112,7 +112,7 @@ func NewTable(cfg Config) (*Table, error) {
 			return nil, fmt.Errorf("duplicate route id %q", r.ID)
 		}
 		seen[r.ID] = struct{}{}
-		if err := r.normalize(); err != nil {
+		if err := r.Normalize(); err != nil {
 			return nil, fmt.Errorf("route %q: %w", r.ID, err)
 		}
 		if !r.Enabled {
@@ -143,7 +143,7 @@ func NewTable(cfg Config) (*Table, error) {
 		if rule == "" {
 			return nil, fmt.Errorf("rule route has an empty rule name")
 		}
-		if err := r.normalize(); err != nil {
+		if err := r.Normalize(); err != nil {
 			return nil, fmt.Errorf("rule route %q: %w", rule, err)
 		}
 		t.byRule[rule] = r
@@ -151,7 +151,10 @@ func NewTable(cfg Config) (*Table, error) {
 	return t, nil
 }
 
-func (r *Route) normalize() error {
+// Normalize canonicalizes the route and applies its defaults. Exported so the
+// storage layer can persist exactly what the lookup table will index (notably
+// the PROXY default for a domain route with no explicit action).
+func (r *Route) Normalize() error {
 	r.ID = strings.TrimSpace(r.ID)
 	r.Name = strings.TrimSpace(r.Name)
 	r.Group = strings.TrimSpace(r.Group)

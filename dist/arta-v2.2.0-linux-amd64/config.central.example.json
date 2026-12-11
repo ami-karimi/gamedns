@@ -1,14 +1,14 @@
 {
   "server": {
-    "public_ip": "185.126.15.252",
+    "public_ip": "IRAN_PUBLIC_IP",
     "bind_host": "0.0.0.0",
     "web_port": 8080,
     "admin_username": "admin",
     "admin_password": "CHANGE-ME-BEFORE-FIRST-RUN",
     "api_key": "",
-    "api_bind": "0.0.0.0",
+    "api_bind": "127.0.0.1",
     "metrics_port": 9090,
-    "metrics_bind": "0.0.0.0"
+    "metrics_bind": "127.0.0.1"
   },
   "dns": {
     "enabled": true,

@@ -181,6 +181,9 @@ func (db *DB) PutRoute(r RouteRecord) error {
 	if strings.TrimSpace(r.Route.ID) == "" {
 		return errors.New("route id is required")
 	}
+	if err := r.Route.Normalize(); err != nil {
+		return err
+	}
 	r.UpdatedAt = time.Now()
 	return db.bolt.Update(func(tx *bolt.Tx) error {
 		return putJSON(tx, bucketRoutes, []byte(r.Route.ID), r)

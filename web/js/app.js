@@ -4945,3 +4945,20 @@ function showToast(msg, type = 'info') {
       }
     });
   }
+
+// The infrastructure console is a separate page (nodes, routes, per-client
+// access). It is not a dashboard tab: it is mounted outside /dash so a reload
+// and the browser back button both stay on a real URL. Capture-phase handling
+// keeps the generic tab listener from hiding every tab on the way out.
+function openInfrastructure(e) {
+  if (e) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+  const admin = window.location.pathname.split('/').filter(Boolean)[0];
+  if (admin) window.location.href = '/' + admin + '/nodes';
+}
+['nav-infrastructure', 'mobile-nav-infrastructure'].forEach(function (id) {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('click', openInfrastructure, true);
+});

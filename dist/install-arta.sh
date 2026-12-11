@@ -12,6 +12,7 @@ Usage:
   ./install-arta.sh central [--ip PUBLIC_IP] [--email ops@example.com] [--web-port 8080] [--no-firewall] [--force]
   ./install-arta.sh exit    --central https://dns.example.com:8080 --token ENROLL_TOKEN [--no-firewall]
   ./install-arta.sh test    [central|exit|e2e] [options]   # runs arta-test.sh
+  ./install-arta.sh reset-admin                            # root-only password reset, prints the new password
 
 Central bootstraps with tls.domain empty and the relay on, so the panel is reachable
 on 127.0.0.1:8080 (SSH tunnel) and port 80 can answer the first ACME challenge.
@@ -177,8 +178,11 @@ EOF
   echo "   ssh -L ${port}:127.0.0.1:${port} root@${ip}"
   echo "   http://127.0.0.1:${port}/<admin-path>/dash/"
   echo
-  echo " Credentials printed once (from journal):"
-  journalctl -u arta-dns -o cat --no-pager 2>/dev/null | grep -E '/([0-9a-f]{16})/dash|password :' | tail -2 || true
+  local admin_path first_pass
+  admin_path=$(journalctl -u arta-dns -o cat --no-pager 2>/dev/null | grep -oE '/[0-9a-f]{16}/dash' | tail -1)
+  first_pass=$(journalctl -u arta-dns -o cat --no-pager 2>/dev/null | grep -E 'password :' | tail -1 | awk '{print $NF}')
+  echo " Admin path : ${admin_path:-NOT FOUND}"
+  echo " First pass : ${first_pass:-NOT FOUND - run: sudo ./install-arta.sh reset-admin}"
   echo "============================================================"
   echo
   echo "Next: open the panel over the SSH tunnel, set the domain, issue the certificate,"
@@ -255,10 +259,28 @@ EOF
   fi
 }
 
+reset_admin() {
+  need_root
+  local sock=/run/hyperdns/control.sock
+  [ -S "$sock" ] || die "control socket not found; run: sudo hdns (option 15) on the host"
+  local pass
+  pass=$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')
+  [ ${#pass} -ge 16 ] || die "could not generate a password"
+  if curl -fsS --unix-socket "$sock" -X POST http://localhost/v1/admin/reset \
+      -H 'X-HyperDNS-Control-Version: v1' -H 'Content-Type: application/json' \
+      -d "{\"username\":\"admin\",\"password\":\"$pass\"}" >/dev/null; then
+    echo "admin password reset. New password (save it now):"
+    echo "  $pass"
+  else
+    die "reset failed; run sudo hdns and choose the emergency admin reset"
+  fi
+}
+
 case "${1:-}" in
   central) shift; install_central "$@" ;;
   exit) shift; install_exit "$@" ;;
   test) shift; exec "$SCRIPT_DIR/arta-test.sh" "$@" ;;
+  reset-admin) shift; reset_admin "$@" ;;
   -h|--help|"") usage ;;
   *) die "unknown command: $1 (use central|exit|test)" ;;
 esac

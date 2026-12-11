@@ -199,6 +199,46 @@ func (s *Service) CreateNode(name, country, ip string, maxRelays int) (database.
 	return *saved, token, nil
 }
 
+// UpdateNode edits the mutable node fields. Empty strings and a negative
+// maxRelays mean "leave unchanged"; the status, when given, is validated like
+// SetStatus. The node ID and tokens are never editable here.
+func (s *Service) UpdateNode(id, name, country, ip string, maxRelays int, status string) error {
+	rec, err := s.db.GetNode(id)
+	if err != nil {
+		return err
+	}
+	if name != "" {
+		rec.Name = strings.TrimSpace(name)
+	}
+	if country != "" {
+		country = strings.ToUpper(strings.TrimSpace(country))
+		if len(country) != 2 {
+			return fmt.Errorf("%w: country must be a two-letter code", ErrInvalidNode)
+		}
+		rec.Country = country
+	}
+	if ip != "" {
+		addr, err := netip.ParseAddr(strings.TrimSpace(ip))
+		if err != nil || !addr.Is4() {
+			return fmt.Errorf("%w: public_ipv4 is not an IPv4 address", ErrInvalidNode)
+		}
+		rec.PublicIPv4 = addr.String()
+	}
+	if maxRelays >= 0 {
+		rec.MaxRelays = maxRelays
+	}
+	if status != "" {
+		if status != string(node.StatusActive) && status != string(node.StatusDraining) && status != string(node.StatusDisabled) {
+			return fmt.Errorf("%w: unknown status %q", ErrInvalidNode, status)
+		}
+		rec.Status = status
+	}
+	if err := s.db.PutNode(*rec); err != nil {
+		return err
+	}
+	return s.Reload()
+}
+
 // SetStatus moves a node between active, draining and disabled.
 func (s *Service) SetStatus(id, status string) error {
 	if status != string(node.StatusActive) && status != string(node.StatusDraining) && status != string(node.StatusDisabled) {

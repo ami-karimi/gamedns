@@ -9,6 +9,7 @@ import (
 	"hyperdns/internal/database"
 	"hyperdns/internal/httpx"
 	"hyperdns/internal/node"
+	"hyperdns/internal/routing"
 )
 
 // nodePublic is the API shape of a node. The stored record also carries the
@@ -109,13 +110,34 @@ func (ws *WebServer) handleNodeItemV3(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, publicNode(*rec))
 	case http.MethodPatch:
 		var req struct {
-			Status string `json:"status"`
+			Status     *string `json:"status"`
+			Name       *string `json:"name"`
+			Country    *string `json:"country"`
+			PublicIPv4 *string `json:"public_ipv4"`
+			MaxRelays  *int    `json:"max_relays"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			httpx.WriteJSONError(w, http.StatusBadRequest, "invalid JSON")
 			return
 		}
-		if err := ws.nodes.SetStatus(id, req.Status); err != nil {
+		var name, country, ip, status string
+		if req.Name != nil {
+			name = *req.Name
+		}
+		if req.Country != nil {
+			country = *req.Country
+		}
+		if req.PublicIPv4 != nil {
+			ip = *req.PublicIPv4
+		}
+		if req.Status != nil {
+			status = *req.Status
+		}
+		maxRelays := -1
+		if req.MaxRelays != nil {
+			maxRelays = *req.MaxRelays
+		}
+		if err := ws.nodes.UpdateNode(id, name, country, ip, maxRelays, status); err != nil {
 			httpx.WriteJSONError(w, http.StatusBadRequest, err.Error())
 			return
 		}
@@ -162,6 +184,9 @@ func (ws *WebServer) handleRoutesV3(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteJSONError(w, http.StatusBadRequest, err.Error())
 			return
 		}
+		if rec.Route.Pattern != "" && rec.Route.Action == "" {
+			rec.Route.Action = routing.ActionProxy
+		}
 		writeJSON(w, http.StatusCreated, rec)
 	default:
 		httpx.WriteMethodNotAllowed(w, "GET, POST")
@@ -178,19 +203,45 @@ func (ws *WebServer) handleRouteItemV3(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSONError(w, http.StatusNotFound, "route not found")
 		return
 	}
-	if r.Method != http.MethodDelete {
-		httpx.WriteMethodNotAllowed(w, "DELETE")
-		return
+	switch r.Method {
+	case http.MethodPatch:
+		var rec database.RouteRecord
+		if err := json.NewDecoder(r.Body).Decode(&rec); err != nil {
+			httpx.WriteJSONError(w, http.StatusBadRequest, "invalid JSON")
+			return
+		}
+		if rec.Route.ID == "" {
+			rec.Route.ID = id
+		}
+		if rec.Route.ID != id {
+			httpx.WriteJSONError(w, http.StatusBadRequest, "route id in body does not match the path")
+			return
+		}
+		if err := ws.db.PutRoute(rec); err != nil {
+			httpx.WriteJSONError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if err := ws.nodes.Reload(); err != nil {
+			httpx.WriteJSONError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if rec.Route.Pattern != "" && rec.Route.Action == "" {
+			rec.Route.Action = routing.ActionProxy
+		}
+		writeJSON(w, http.StatusOK, rec)
+	case http.MethodDelete:
+		if err := ws.db.DeleteRoute(id); err != nil {
+			httpx.WriteJSONError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if err := ws.nodes.Reload(); err != nil {
+			httpx.WriteJSONError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	default:
+		httpx.WriteMethodNotAllowed(w, "PATCH, DELETE")
 	}
-	if err := ws.db.DeleteRoute(id); err != nil {
-		httpx.WriteJSONError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	if err := ws.nodes.Reload(); err != nil {
-		httpx.WriteJSONError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
 }
 
 func (ws *WebServer) handleClientRoutingV3(w http.ResponseWriter, r *http.Request) {
@@ -198,6 +249,19 @@ func (ws *WebServer) handleClientRoutingV3(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	rest := strings.TrimPrefix(r.URL.Path, "/api/v3/clients/")
+	if strings.Trim(rest, "/") == "routing" {
+		if r.Method != http.MethodGet {
+			httpx.WriteMethodNotAllowed(w, "GET")
+			return
+		}
+		records, err := ws.db.ListClientRoutes()
+		if err != nil {
+			httpx.WriteJSONError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"routes": records})
+		return
+	}
 	parts := strings.Split(strings.Trim(rest, "/"), "/")
 	if len(parts) != 2 || parts[1] != "routing" || parts[0] == "" {
 		httpx.WriteJSONError(w, http.StatusNotFound, "not found")
