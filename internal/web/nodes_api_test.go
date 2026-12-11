@@ -12,6 +12,7 @@ import (
 	"hyperdns/internal/crypto"
 	"hyperdns/internal/database"
 	"hyperdns/internal/nodesvc"
+	"hyperdns/internal/service"
 )
 
 type emptyRules struct{}
@@ -131,10 +132,36 @@ func TestNodesPageIsDataFree(t *testing.T) {
 	if !strings.Contains(body, "Exit nodes") {
 		t.Fatal("page is missing its title")
 	}
+	if strings.Contains(body, "/api/v1") {
+		t.Fatal("page still depends on /api/v1, which is loopback-gated")
+	}
 	for _, secret := range []string{"agent_token", "token_hash"} {
 		if strings.Contains(body, secret) {
 			t.Fatalf("page leaked %q", secret)
 		}
+	}
+}
+
+func TestClientsV3HidesSecrets(t *testing.T) {
+	ws, _ := newNodesTestServer(t)
+	cs := service.NewClientService(ws.db, false)
+	created, err := cs.CreateClient("amir", 0, "2.145.86.129")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ws.clients = cs
+
+	rec := httptest.NewRecorder()
+	ws.handleClientsV3(rec, httptest.NewRequest(http.MethodGet, "/api/v3/clients", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "amir") || !strings.Contains(body, "2.145.86.129") {
+		t.Fatalf("client missing from response: %s", body)
+	}
+	if strings.Contains(body, created.Token) || (created.RegisterSecret != "" && strings.Contains(body, created.RegisterSecret)) {
+		t.Fatalf("clients endpoint leaked a credential: %s", body)
 	}
 }
 

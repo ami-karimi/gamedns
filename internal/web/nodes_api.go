@@ -52,6 +52,44 @@ func (ws *WebServer) nodesReady(w http.ResponseWriter) bool {
 	return true
 }
 
+// handleClientsV3 lists subscribers for the Infrastructure console without
+// going through /api/v1. That router refuses non-loopback callers when
+// api_bind is 127.0.0.1 (the shipped default), so a browser on the operator's
+// machine got 403 and a Promise.all page rendered nothing. This endpoint uses
+// the same session/master-key gate as the rest of v3 and never returns tokens
+// or registration secrets.
+func (ws *WebServer) handleClientsV3(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		httpx.WriteMethodNotAllowed(w, "GET")
+		return
+	}
+	if ws.clients == nil {
+		httpx.WriteJSONError(w, http.StatusServiceUnavailable, "clients are not configured")
+		return
+	}
+	clients, err := ws.clients.ListClients()
+	if err != nil {
+		httpx.WriteJSONError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	type clientView struct {
+		ID             string    `json:"id"`
+		Name           string    `json:"name"`
+		AllowedIPs     []string  `json:"allowed_ips"`
+		Enabled        bool      `json:"enabled"`
+		CustomPolicies []string  `json:"custom_policies,omitempty"`
+		ExpiresAt      time.Time `json:"expires_at"`
+	}
+	out := make([]clientView, 0, len(clients))
+	for _, c := range clients {
+		out = append(out, clientView{
+			ID: c.ID, Name: c.Name, AllowedIPs: c.AllowedIPs, Enabled: c.Enabled,
+			CustomPolicies: c.CustomPolicies, ExpiresAt: c.ExpiresAt,
+		})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"clients": out})
+}
+
 func (ws *WebServer) handleNodesV3(w http.ResponseWriter, r *http.Request) {
 	if !ws.nodesReady(w) {
 		return
