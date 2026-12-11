@@ -1,0 +1,35 @@
+NOTICE
+
+HyperDNS fork provenance
+========================
+
+This repository is a fork of HyperDNS:
+
+    https://github.com/IzumiRain/HyperDNS
+
+The upstream commit this fork is based on is:
+
+    4a899a90c682d14aa8fdc4506dd6efd84316956c
+
+Upstream HyperDNS is distributed under the GNU Affero General Public License,
+version 3 (AGPL-3.0). The full, unmodified license text is in LICENSE.
+
+Modifications made in this fork by Arta are released under the GNU Affero
+General Public License, version 3 (AGPL-3.0).
+
+Corresponding source for this fork:
+
+    TO FILL IN: <public URL of this fork's source repository>
+
+Third-party components
+======================
+
+The HyperDNS binary embeds third-party assets that keep their own licenses.
+Their license texts ship with the release bundle under licenses/:
+
+    licenses/LICENSE-swagger-ui.txt     Apache License 2.0
+                                        (source: web/swagger/LICENSE)
+    licenses/LICENSE-JetBrainsMono.txt  SIL Open Font License 1.1
+                                        (source: web/fonts/LICENSE-JetBrainsMono.txt)
+    licenses/LICENSE-Vazirmatn.txt      SIL Open Font License 1.1
+                                        (source: web/fonts/LICENSE-Vazirmatn.txt)
